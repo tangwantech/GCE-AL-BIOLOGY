@@ -1,0 +1,109 @@
+package com.example.gcealbiology.fragments
+
+import android.app.Dialog
+import android.content.Context
+import android.os.Bundle
+import android.widget.Button
+import androidx.appcompat.app.AlertDialog
+import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.ViewModelProvider
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.example.gcealbiology.R
+import com.example.gcealbiology.adapters.PackagesDialogRecyclerAdapter
+import com.example.gcealbiology.datamodels.PackageFormData
+import com.example.gcealbiology.viewmodels.PackageDialogViewModel
+import com.example.gcealbiology.viewmodels.SubscriptionActivityViewModel
+
+class PackagesDialogFragment : DialogFragment(), PackagesDialogRecyclerAdapter.ItemSelectListener {
+    private lateinit var packageDialogListener: PackageDialogListener
+    private lateinit var viewModel: PackageDialogViewModel
+    private val subscriptionActivityViewModel by activityViewModels<SubscriptionActivityViewModel>()
+    private var rvAdapter: PackagesDialogRecyclerAdapter? = null
+    private var btnNext: Button? = null
+
+    private fun initViewModel(){
+        viewModel = ViewModelProvider(requireActivity())[PackageDialogViewModel::class.java]
+        viewModel.setPackages(subscriptionActivityViewModel.getPackageTypes())
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        initViewModel()
+
+    }
+
+    override fun onAttach(context: Context) {
+        super.onAttach(context)
+        if (context is PackageDialogListener){
+            packageDialogListener = context
+        }
+    }
+
+
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        val dialogView = requireActivity().layoutInflater.inflate(R.layout.fragment_packages_dialog, null)
+        val rv: RecyclerView = dialogView.findViewById(R.id.packageRecyclerView)
+        val btnNext: Button = dialogView.findViewById(R.id.btnNext)
+        val btnCancel: Button = dialogView.findViewById(R.id.btnCancel)
+
+        setupRecyclerView(rv)
+
+        btnNext.isEnabled = false
+        btnNext.setOnClickListener {
+            packageDialogListener.onPackageDialogNextButtonClicked()
+            viewModel.clearPackages()
+            dismiss()
+        }
+
+        btnCancel.setOnClickListener {
+            viewModel.clearPackages()
+            packageDialogListener.onPackageDialogCancelButtonClicked()
+            dismiss()
+        }
+
+        val dialog = AlertDialog.Builder(requireActivity(), R.style.CustomAlertDialog).apply {
+            setView(dialogView)
+            isCancelable = false
+        }.create()
+
+        this.btnNext = btnNext
+
+        return dialog
+    }
+
+//    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+//        super.onViewCreated(view, savedInstanceState)
+//    }
+
+    private fun setupRecyclerView(rv: RecyclerView){
+        rvAdapter = PackagesDialogRecyclerAdapter(requireContext(), viewModel.getPackages(), this)
+        val loMan = LinearLayoutManager(requireContext()).apply {
+            orientation = LinearLayoutManager.VERTICAL
+        }
+        rv.layoutManager = loMan
+        rv.adapter = rvAdapter
+        rvAdapter?.notifyDataSetChanged()
+    }
+
+    companion object {
+        @JvmStatic
+        fun newInstance(): DialogFragment = PackagesDialogFragment()
+    }
+
+
+    override fun onItemSelected(position: Int, isChecked: Boolean) {
+        viewModel.updatePackageDataAt(position, isChecked)
+        packageDialogListener.onPackageItemSelected(viewModel.getSubjectPackageAtIndex(position))
+        btnNext?.isEnabled = isChecked
+//        rvAdapter?.notifyItemChanged(position)
+        rvAdapter?.notifyDataSetChanged()
+    }
+
+    interface PackageDialogListener{
+        fun onPackageDialogNextButtonClicked()
+        fun onPackageDialogCancelButtonClicked()
+        fun onPackageItemSelected(packageFormData: PackageFormData)
+    }
+}
